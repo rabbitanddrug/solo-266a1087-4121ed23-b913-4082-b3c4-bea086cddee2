@@ -5,12 +5,19 @@ services:
       - "8080:8000"
     environment:
       WAL_PATH: /data/allocator.wal
+      # 待落盘新单上限（背压）：同时处于“已受理、等待 WAL fsync”的不同
+      # 送检单号最大数量，正在写盘的那一单也算，每个单号占一个名额。
+      # 有空位才接单；满额时其他新单立即收到可重试的 503（不占条码、不写 WAL）。
+      # 同单同片数的在途重传合并到原单，不额外占名额。0 表示不限制。
+      # 可用环境变量 MAX_PENDING / PENDING_LIMIT / MAX_PENDING_WRITES 别名覆盖。
+      MAX_PENDING_CLAIMS: "4"
       # 演示钩子：允许 X-Inject-Crash: after-fsync 让进程在刷盘后、回执前退出。
       # 生产环境应置 0。
       ENABLE_CRASH_INJECTION: "1"
       FSYNC_DELAY_MS: "0"
     volumes:
-      # bind mount 方便演示脚本直接从宿主机构造 WAL 半条记录
+      # bind mount 方便演示脚本直接从宿主机构造 WAL 半条记录；
+      # 挂原卷重启（restart 策略 / docker compose restart）后已落盘号段原样保留。
       - ./data:/data
     # 崩溃后自动拉起，配合 demo1 复现“刷盘后、回执前退出”
     restart: unless-stopped

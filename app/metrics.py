@@ -14,6 +14,9 @@ class Metrics:
         self.claims_total = 0
         self.replays_total = 0
         self.conflicts_total = 0
+        # Admission control (待落盘上限) counters.
+        self.admissions_total = 0  # fresh orders that won a pending slot
+        self.capacity_rejections_total = 0  # 503 because the cap was full
 
     def record_fsync(self, ms: float) -> None:
         with self._lock:
@@ -31,6 +34,14 @@ class Metrics:
         with self._lock:
             self.conflicts_total += 1
 
+    def record_admission(self) -> None:
+        with self._lock:
+            self.admissions_total += 1
+
+    def record_capacity_rejection(self) -> None:
+        with self._lock:
+            self.capacity_rejections_total += 1
+
     def snapshot(self) -> dict:
         with self._lock:
             return {
@@ -39,5 +50,7 @@ class Metrics:
                 "claims_total": self.claims_total,
                 "replays_total": self.replays_total,
                 "conflicts_total": self.conflicts_total,
+                "admissions_total": self.admissions_total,
+                "capacity_rejections_total": self.capacity_rejections_total,
                 "recent_claims": list(self._recent),
             }
